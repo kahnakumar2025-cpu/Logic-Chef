@@ -17,7 +17,7 @@ export function Layout({ children, showNav = false }: LayoutProps) {
         <header className="border-b border-white/10 bg-black/50 backdrop-blur-md sticky top-0 z-50">
           <div className="container mx-auto px-4 h-16 flex items-center justify-between">
             <Link href={location.startsWith("/admin") ? "/admin-63552" : "/projects"} className="flex items-center gap-2 font-bold text-lg tracking-tight hover:text-white/80 transition-colors">
-              <Terminal className="w-5 h-5" />
+              <img src="/logo.png" alt="LogicChef Logo" className="w-6 h-6 object-contain" />
               <span>LogicChef</span>
             </Link>
             
