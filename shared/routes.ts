@@ -75,12 +75,26 @@ export const api = {
         400: errorSchemas.validation,
       },
     },
-    generate: {
+    createOrder: {
       method: 'POST' as const,
-      path: '/api/access/generate', // For the payment flow to create a key
-      input: z.object({}), // Could add payment ID here later
+      path: '/api/access/create-order',
+      input: z.object({ amount: z.number() }),
       responses: {
-        201: z.custom<typeof accessKeys.$inferSelect>(),
+        200: z.object({ id: z.string(), amount: z.number(), currency: z.string() }),
+        500: errorSchemas.internal,
+      }
+    },
+    verifyPayment: {
+      method: 'POST' as const,
+      path: '/api/access/verify-payment',
+      input: z.object({
+        razorpay_order_id: z.string(),
+        razorpay_payment_id: z.string(),
+        razorpay_signature: z.string(),
+      }),
+      responses: {
+        200: z.object({ success: z.boolean(), key: z.string() }),
+        400: errorSchemas.validation,
       }
     }
   },
