@@ -35,10 +35,10 @@ export default function Home() {
         setLocation("/projects");
         toast({ title: "Access Granted", description: "Welcome to LogicChef" });
       },
-      onError: () => {
+      onError: (error: any) => {
         toast({ 
           title: "Access Denied", 
-          description: "Invalid access key. Please try again.", 
+          description: error.message || "Invalid access key. Please try again.", 
           variant: "destructive" 
         });
       }

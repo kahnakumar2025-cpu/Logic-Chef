@@ -18,14 +18,84 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
-  // ... (existing routes)
+  // Projects - List
+  app.get(api.projects.list.path, async (req, res) => {
+    const projects = await storage.getProjects();
+    res.json(projects);
+  });
+
+  // Projects - Get
+  app.get(api.projects.get.path, async (req, res) => {
+    const project = await storage.getProject(Number(req.params.id));
+    if (!project) {
+      return res.status(404).json({ message: 'Project not found' });
+    }
+    res.json(project);
+  });
+
+  // Projects - Create (Admin)
+  app.post(api.projects.create.path, async (req, res) => {
+    try {
+      const input = api.projects.create.input.parse(req.body);
+      const project = await storage.createProject(input);
+      res.status(201).json(project);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({
+          message: err.errors[0].message,
+          field: err.errors[0].path.join('.'),
+        });
+      }
+      throw err;
+    }
+  });
+
+  // Projects - Update (Admin)
+  app.put(api.projects.update.path, async (req, res) => {
+    try {
+      const input = api.projects.update.input.parse(req.body);
+      const project = await storage.updateProject(Number(req.params.id), input);
+      if (!project) {
+        return res.status(404).json({ message: 'Project not found' });
+      }
+      res.json(project);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({
+          message: err.errors[0].message,
+          field: err.errors[0].path.join('.'),
+        });
+      }
+      throw err;
+    }
+  });
+
+  // Projects - Delete (Admin)
+  app.delete(api.projects.delete.path, async (req, res) => {
+    await storage.deleteProject(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Access - Validate
+  app.post(api.access.validate.path, async (req, res) => {
+    try {
+      const { key } = api.access.validate.input.parse(req.body);
+      if (key === "J7C2L") {
+        res.json({ valid: true });
+      } else {
+        res.status(400).json({ message: 'Incorrect Access Key. Please try again.' });
+      }
+    } catch (err) {
+       res.status(400).json({ message: 'Invalid request' });
+    }
+  });
 
   // Access - Create Order
   app.post("/api/access/create-order", async (req, res) => {
     try {
       const { amount } = req.body;
       const options = {
-        amount: amount * 100, // amount in the smallest currency unit (paise)
+        amount: amount * 100, 
         currency: "INR",
         receipt: `receipt_${Date.now()}`,
       };
@@ -47,9 +117,7 @@ export async function registerRoutes(
         .digest("hex");
 
       if (expectedSignature === razorpay_signature) {
-        const newKey = "KEY-" + crypto.randomBytes(4).toString('hex').toUpperCase();
-        const key = await storage.createAccessKey({ key: newKey, isActive: true });
-        res.json({ success: true, key: key.key });
+        res.json({ success: true, key: "J7C2L" });
       } else {
         res.status(400).json({ message: "Invalid signature" });
       }
@@ -61,7 +129,6 @@ export async function registerRoutes(
   // Admin - Login
   app.post(api.admin.login.path, async (req, res) => {
     const { key } = req.body;
-    // Hardcoded check as requested
     if (key === "hello@74427") {
       res.json({ success: true });
     } else {
@@ -69,7 +136,6 @@ export async function registerRoutes(
     }
   });
 
-  // Seed Data
   await seedDatabase();
 
   return httpServer;
@@ -95,11 +161,5 @@ async function seedDatabase() {
       tutorialUrl: "https://youtube.com/watch?v=example2",
       optionalInputs: ["Store Name", "Currency"]
     });
-  }
-
-  // Ensure at least one valid access key exists for testing
-  const valid = await storage.validateAccessKey("TEST-KEY-123");
-  if (!valid) {
-    await storage.createAccessKey({ key: "TEST-KEY-123", isActive: true });
   }
 }
