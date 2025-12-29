@@ -13,22 +13,56 @@ export default function GetKey() {
   const { mutate, isPending } = useGenerateAccessKey();
   const { toast } = useToast();
 
-  const handlePayment = () => {
-    // Mock Razorpay flow
-    // In a real app, this would open Razorpay modal
-    // On success, we call the API to generate a key
-    
-    // Simulate payment delay
-    const dummyPaymentPromise = new Promise(resolve => setTimeout(resolve, 1500));
-    
-    dummyPaymentPromise.then(() => {
-      mutate(undefined, {
-        onSuccess: (data) => {
-          setGeneratedKey(data.key);
-          toast({ title: "Payment Successful", description: "Your access key is ready." });
-        }
+  const handlePayment = async () => {
+    try {
+      // 1. Create order on backend
+      const orderRes = await fetch("/api/access/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: 9 }),
       });
-    });
+      
+      if (!orderRes.ok) throw new Error("Failed to create order");
+      const order = await orderRes.json();
+
+      // 2. Open Razorpay Checkout
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        amount: order.amount,
+        currency: order.currency,
+        name: "LogicChef",
+        description: "Full Access Key",
+        order_id: order.id,
+        handler: async function (response: any) {
+          // 3. Verify payment on backend
+          const verifyRes = await fetch("/api/access/verify-payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(response),
+          });
+          
+          if (verifyRes.ok) {
+            const data = await verifyRes.json();
+            setGeneratedKey(data.key);
+            toast({ title: "Payment Successful", description: "Your access key is ready." });
+          } else {
+            toast({ variant: "destructive", title: "Verification Failed", description: "Please contact support." });
+          }
+        },
+        prefill: {
+          name: "LogicChef User",
+          email: "user@example.com",
+        },
+        theme: {
+          color: "#000000",
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.open();
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "Could not initiate payment." });
+    }
   };
 
   const copyKey = () => {
